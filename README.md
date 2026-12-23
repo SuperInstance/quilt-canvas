@@ -17,6 +17,8 @@ README is fact, not aspiration.
   demo fabric rendered as an 8×6 grid, viridis tone ramp (dials→color, the
   chiaroscuro:glyph lineage), link overlay, live HUD with an FNV-1a-64 fabric
   digest. Drag to pan, wheel to zoom.
+- **A small library** (`src/index.ts`): the cell model and digest, the viridis ramp, and `QuiltView`, an interactive
+  fabric on a `<canvas>`. See **Use it in your own page**.
 - Cloudflare Pages deployment (see **Deploy** below).
 
 **Not yet (the point of this repo):**
@@ -44,11 +46,60 @@ npm run dev        # http://localhost:5173 — demo renderer
 npm run build      # tsc --noEmit && vite build → dist/
 ```
 
+```bash
+npm test           # types, digest vectors, addressing, keyboard movement
+```
+
+`npm run dev` also serves the library example at http://localhost:5173/examples/board.html.
+
 Engine (future, once the crate lands):
 
 ```bash
 npm run engine     # wasm-pack build engine --target web --release
 ```
+
+## Use it in your own page
+
+The library is TypeScript source, so it needs a bundler that reads TypeScript (Vite, esbuild, Rollup with a plugin).
+
+```bash
+npm install github:SuperInstance/quilt-canvas
+```
+
+```ts
+import { address, digest, QuiltView, type ViewCell } from "quilt-canvas";
+
+interface Step extends ViewCell { name: string }
+const steps: Step[] = [
+  { addr: address(0, 0), col: 0, row: 0, name: "Compile", dials: [96], neighbors: [address(0, 1)] },
+  { addr: address(0, 1), col: 0, row: 1, name: "Test", dials: [38], neighbors: [] },
+];
+
+const view = new QuiltView<Step>(document.querySelector("canvas")!, {
+  paint(ctx, step, box) {
+    ctx.fillStyle = "#f4f4f2";
+    ctx.fillText(step.name, box.x + 10, box.y + 26);
+  },
+  onSelect: (step) => console.log(step?.name),
+});
+view.update(steps, [{ row: 0, label: "Build" }, { row: 1, label: "Check" }]);
+console.log(digest(steps)); // the same cells give the same digest, in any order
+```
+
+`QuiltView` does layout, links, pan, zoom, hover, selection and arrow keys. You draw what is in a cell.
+
+| | |
+|---|---|
+| `update(cells, bands?)` | show these cells; selection follows each cell's `id`, and the view stays where the user put it |
+| `fit()` | bring everything into view |
+| `select(cell)`, `selected` | the selection |
+| `cellAt(x, y)`, `box(cell)` | from pixels to cells and back |
+| `destroy()` | remove every listener |
+
+A canvas says nothing to a screen reader. Put the same content in the page as text or a table too.
+
+[`examples/board.html`](examples/board.html) is a complete page.
+[superinstance-pchi-plugins](https://github.com/SuperInstance/superinstance-pchi-plugins) draws a live show with it.
 
 ## Deploy
 

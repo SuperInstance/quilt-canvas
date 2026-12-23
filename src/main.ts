@@ -5,25 +5,10 @@
 // digest. When engine/ lands (wasm-pack), this renderer becomes the VIEW layer
 // and the demo fabric becomes the real one. Drag to pan, wheel to zoom.
 /// <reference types="vite/client" />
+import { digest, fnv1a64, type Cell } from "./fabric";
 import { viridisCss } from "./viridis";
 
-// ---- FNV-1a 64 (BigInt), ported from quilt-canvas-tui bridge/fabric.mjs ----
-const FNV_OFFSET = 0xcbf29ce484222325n;
-const FNV_PRIME = 0x100000001b3n;
-const U64 = 0xffffffffffffffffn;
-
-function fnv1a64(str: string): string {
-  let h = FNV_OFFSET;
-  for (let i = 0; i < str.length; i++) {
-    h ^= BigInt(str.charCodeAt(i));
-    h = (h * FNV_PRIME) & U64;
-  }
-  return h.toString(16).padStart(16, "0");
-}
-
 // ---- fixed demo fabric (deterministic; no engine claims) ----
-interface Cell { addr: string; dials: number[]; neighbors: string[]; }
-
 const COLS = 8, ROWS = 6;
 const DEMO_LINKS: ReadonlyArray<readonly [string, string]> = [
   ["A1", "B1"], ["B1", "C1"], ["C1", "H1"], ["A2", "B1"], ["E1", "H1"],
@@ -67,12 +52,6 @@ canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
   zoom = Math.min(4, Math.max(0.4, zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
 }, { passive: false });
-
-function digest(): string {
-  const parts = [...cells.values()].sort((x, y) => x.addr.localeCompare(y.addr))
-    .map((c) => `${c.addr}:${c.dials.join(",")}:${c.neighbors.join("+")}`);
-  return fnv1a64(parts.join("|"));
-}
 
 let t0 = performance.now();
 function frame(now: number): void {
@@ -123,7 +102,7 @@ function frame(now: number): void {
   hud.innerHTML =
     `<b>quilt-canvas</b> — scaffold build · demo renderer\n` +
     `<span class="dim">fabric</span> ${cells.size} cells · ${DEMO_LINKS.length} links (${hot} bound) · tick ${Math.floor(phase)}\n` +
-    `<span class="dim">digest</span> ${digest()}\n` +
+    `<span class="dim">digest</span> ${digest(cells.values())}\n` +
     `<span class="dim">wasm engine</span> not yet wired · <span class="dim">drag pan · wheel zoom</span>`;
   requestAnimationFrame(frame);
 }
